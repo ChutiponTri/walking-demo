@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>PhysioWalk — Gait Analysis Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+Thai:wght@400;600&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e17;
+    --panel: #111827;
+    --panel2: #1a2235;
+    --accent: #00e5a0;
+    --accent2: #ff6b6b;
+    --accent3: #ffd166;
+    --text: #e8eaf0;
+    --muted: #6b7a99;
+    --border: #1e2d45;
+    --glow: 0 0 24px rgba(0,229,160,0.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* Animated grid background */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,160,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,160,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none; z-index: 0;
+  }
+
+  .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; position: relative; z-index: 1; }
+
+  /* Header */
+  header { text-align: center; padding: 32px 0 24px; }
+  .logo-chip {
+    display: inline-block;
+    background: linear-gradient(135deg, var(--accent) 0%, #00b4d8 100%);
+    color: #0a0e17;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    padding: 4px 12px; border-radius: 20px; letter-spacing: 2px;
+    margin-bottom: 12px;
+  }
+  h1 { font-size: clamp(28px, 6vw, 52px); font-weight: 800; line-height: 1.1; }
+  h1 span { color: var(--accent); }
+  .subtitle {
+    margin-top: 8px; color: var(--muted);
+    font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 1px;
+  }
+  .thai-subtitle {
+    font-family: 'Noto Sans Thai', sans-serif;
+    font-size: 13px; color: var(--accent); margin-top: 4px; opacity: 0.8;
+  }
+
+  /* Permission banner */
+  #permBanner {
+    background: linear-gradient(135deg, #1a2235, #0f1929);
+    border: 1px solid var(--accent);
+    border-radius: 16px; padding: 20px 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--glow);
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  #permBanner .icon { font-size: 32px; flex-shrink: 0; }
+  #permBanner .text { flex: 1; min-width: 200px; }
+  #permBanner .text p { font-size: 13px; color: var(--muted); margin-top: 4px; font-family: 'Space Mono', monospace; }
+  .btn {
+    background: var(--accent); color: #0a0e17;
+    border: none; padding: 10px 22px;
+    border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-weight: 700; font-size: 14px; cursor: pointer;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .btn:hover { transform: translateY(-1px); box-shadow: var(--glow); }
+  .btn.secondary {
+    background: transparent; color: var(--accent);
+    border: 1px solid var(--accent);
+  }
+  .btn.danger { background: var(--accent2); color: white; }
+
+  /* Status bar */
+  #statusBar {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 20px;
+  }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 20px; padding: 6px 14px;
+    font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.active { background: var(--accent); animation: pulse 1.5s infinite; }
+  .dot.warn { background: var(--accent3); }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* Main metrics grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin-bottom: 20px;
+  }
+  .metric-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px 16px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.3s;
+  }
+  .metric-card:hover { border-color: var(--accent); }
+  .metric-card .label {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase;
+  }
+  .metric-card .value {
+    font-size: 36px; font-weight: 800;
+    line-height: 1; margin: 8px 0 4px;
+  }
+  .metric-card .unit {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; color: var(--muted);
+  }
+  .metric-card .accent-bar {
+    position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    background: var(--accent); transform: scaleX(0); transform-origin: left;
+    transition: transform 0.5s ease;
+  }
+  .metric-card.highlight { border-color: var(--accent); }
+  .metric-card.highlight .accent-bar { transform: scaleX(1); }
+  .val-steps { color: var(--accent); }
+  .val-dist { color: #00b4d8; }
+  .val-arm { color: var(--accent3); }
+  .val-cadence { color: var(--accent2); }
+  .val-sym { color: #c77dff; }
+
+  /* Waveform chart */
+  .chart-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    margin-bottom: 20px;
+  }
+  .chart-panel h3 {
+    font-size: 13px; font-weight: 700; letter-spacing: 1px; color: var(--muted);
+    margin-bottom: 12px; font-family: 'Space Mono', monospace;
+    text-transform: uppercase;
+  }
+  canvas#waveform { width: 100%; height: 120px; display: block; border-radius: 8px; }
+  canvas#armWave { width: 100%; height: 80px; display: block; border-radius: 8px; margin-top: 12px; }
+
+  /* Assessment panel */
+  .assess-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    margin-bottom: 20px;
+  }
+  .assess-panel h3 {
+    font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 1px;
+    color: var(--muted); text-transform: uppercase; margin-bottom: 16px;
+  }
+  .assess-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
+  }
+  .assess-label { font-size: 13px; flex: 1; }
+  .assess-bar-bg {
+    width: 120px; height: 8px; background: var(--border);
+    border-radius: 4px; overflow: hidden; flex-shrink: 0;
+  }
+  .assess-bar-fill {
+    height: 100%; border-radius: 4px;
+    background: var(--accent); transition: width 0.5s ease;
+  }
+  .assess-score {
+    font-family: 'Space Mono', monospace; font-size: 12px;
+    width: 40px; text-align: right; color: var(--accent);
+  }
+  .assess-tag {
+    font-size: 10px; padding: 2px 8px; border-radius: 10px;
+    font-family: 'Space Mono', monospace; font-weight: 700;
+  }
+  .tag-good { background: rgba(0,229,160,0.15); color: var(--accent); }
+  .tag-warn { background: rgba(255,209,102,0.15); color: var(--accent3); }
+  .tag-bad  { background: rgba(255,107,107,0.15); color: var(--accent2); }
+
+  /* Physio info */
+  .info-panel {
+    background: linear-gradient(135deg, #0f1d2e, #0a1520);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; margin-bottom: 20px;
+  }
+  .info-panel h3 {
+    font-size: 16px; font-weight: 800; margin-bottom: 12px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .info-panel h3 span { color: var(--accent); }
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media(max-width: 480px) { .info-grid { grid-template-columns: 1fr; } }
+  .info-card {
+    background: var(--panel2); border-radius: 12px; padding: 14px;
+    border-left: 3px solid var(--accent);
+  }
+  .info-card.warn { border-left-color: var(--accent3); }
+  .info-card.blue { border-left-color: #00b4d8; }
+  .info-card h4 { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .info-card p {
+    font-size: 12px; color: var(--muted); line-height: 1.6;
+    font-family: 'Noto Sans Thai', sans-serif;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px;
+    justify-content: center;
+  }
+
+  /* Desktop notice */
+  .desktop-notice {
+    background: rgba(255,209,102,0.08);
+    border: 1px solid rgba(255,209,102,0.3);
+    border-radius: 12px; padding: 14px 18px;
+    font-family: 'Space Mono', monospace; font-size: 12px;
+    color: var(--accent3); margin-bottom: 20px; line-height: 1.6;
+  }
+
+  /* Session log */
+  .log-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px;
+    margin-bottom: 20px;
+  }
+  .log-panel h3 { font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+  #sessionLog {
+    font-family: 'Space Mono', monospace; font-size: 11px;
+    color: var(--muted); max-height: 120px; overflow-y: auto;
+    line-height: 1.8;
+  }
+  #sessionLog .entry { color: var(--accent); }
+  #sessionLog .warn { color: var(--accent3); }
+
+  /* Footer */
+  footer {
+    text-align: center; padding: 24px 0;
+    font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted);
+  }
+
+  /* Arm swing animation */
+  .arm-viz {
+    display: flex; align-items: center; justify-content: center;
+    gap: 40px; padding: 16px 0;
+  }
+  .arm-fig { text-align: center; }
+  .arm-fig .name { font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; margin-top: 4px; }
+  .arm-svg { transition: transform 0.15s ease; }
+  #leftArmSvg { transform-origin: top center; }
+  #rightArmSvg { transform-origin: top center; }
+
+  @keyframes shimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .shimmer {
+    background: linear-gradient(90deg, var(--panel) 25%, var(--panel2) 50%, var(--panel) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-chip">PHYSIO · DEMO · v1.0</div>
+    <h1>Physio<span>Walk</span></h1>
+    <p class="subtitle">IMU-BASED GAIT ANALYSIS · MOBILE SENSOR DEMO</p>
+    <p class="thai-subtitle">วิเคราะห์การเดินด้วยเซ็นเซอร์ · สำหรับกายภาพบำบัด</p>
+  </header>
+
+  <!-- Desktop Notice -->
+  <div class="desktop-notice" id="desktopNotice" style="display:none;">
+    💻 <strong>Desktop mode:</strong> Your browser/device doesn't have motion sensors.
+    Open this on a <strong>smartphone</strong> for real IMU data, or click
+    <strong>"Simulate Walk"</strong> below to see a demo with synthetic data.
+  </div>
+
+  <!-- Permission Banner -->
+  <div id="permBanner">
+    <div class="icon">📱</div>
+    <div class="text">
+      <strong>Access Motion Sensors</strong>
+      <p>Requires accelerometer + gyroscope · Works best on mobile</p>
+    </div>
+    <button class="btn" id="requestBtn" onclick="requestPermission()">Enable Sensors</button>
+    <button class="btn secondary" id="simBtn" onclick="toggleSimulate()">Simulate Walk</button>
+  </div>
+
+  <!-- Status Bar -->
+  <div id="statusBar">
+    <div class="status-pill"><div class="dot" id="dotSensor"></div><span id="lblSensor">Sensor: OFF</span></div>
+    <div class="status-pill"><div class="dot" id="dotWalk"></div><span id="lblWalk">Walking: NO</span></div>
+    <div class="status-pill"><div class="dot" id="dotArm"></div><span id="lblArm">Arm Swing: —</span></div>
+    <div class="status-pill" id="pillSession" style="display:none;"><div class="dot active"></div><span id="lblTime">00:00</span></div>
+  </div>
+
+  <!-- Main Metrics -->
+  <div class="metrics-grid">
+    <div class="metric-card" id="cardSteps">
+      <div class="label">Steps</div>
+      <div class="value val-steps" id="valSteps">0</div>
+      <div class="unit">detected</div>
+      <div class="accent-bar"></div>
+    </div>
+    <div class="metric-card" id="cardDist">
+      <div class="label">Distance</div>
+      <div class="value val-dist" id="valDist">0.0</div>
+      <div class="unit">meters</div>
+      <div class="accent-bar" style="background:#00b4d8"></div>
+    </div>
+    <div class="metric-card" id="cardArm">
+      <div class="label">Arm Swings</div>
+      <div class="value val-arm" id="valArm">0</div>
+      <div class="unit">cycles</div>
+      <div class="accent-bar" style="background:var(--accent3)"></div>
+    </div>
+    <div class="metric-card" id="cardCadence">
+      <div class="label">Cadence</div>
+      <div class="value val-cadence" id="valCadence">0</div>
+      <div class="unit">steps/min</div>
+      <div class="accent-bar" style="background:var(--accent2)"></div>
+    </div>
+    <div class="metric-card" id="cardSym">
+      <div class="label">Arm Symmetry</div>
+      <div class="value val-sym" id="valSym">—</div>
+      <div class="unit">L/R ratio</div>
+      <div class="accent-bar" style="background:#c77dff"></div>
+    </div>
+  </div>
+
+  <!-- Waveform -->
+  <div class="chart-panel">
+    <h3>📊 Vertical Acceleration (Steps)</h3>
+    <canvas id="waveform" width="800" height="120"></canvas>
+    <h3 style="margin-top:14px;">🦾 Rotational Gyro (Arm Swing)</h3>
+    <canvas id="armWave" width="800" height="80"></canvas>
+  </div>
+
+  <!-- Arm Swing Visualizer -->
+  <div class="chart-panel">
+    <h3>🙆 Arm Swing Visualization (Simulated from phone orientation)</h3>
+    <div class="arm-viz">
+      <div class="arm-fig">
+        <svg id="leftArmSvg" class="arm-svg" width="40" height="90" viewBox="0 0 40 90">
+          <line x1="20" y1="5" x2="20" y2="50" stroke="#00e5a0" stroke-width="4" stroke-linecap="round"/>
+          <line x1="20" y1="50" x2="5" y2="85" stroke="#00e5a0" stroke-width="3" stroke-linecap="round" id="leftForearm"/>
+        </svg>
+        <div class="name">LEFT ARM</div>
+        <div style="font-family:'Space Mono';font-size:10px;color:var(--accent)" id="leftAngle">0°</div>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:40px;line-height:1">🚶</div>
+        <div style="font-family:'Space Mono';font-size:10px;color:var(--muted);margin-top:4px">GAIT</div>
+      </div>
+      <div class="arm-fig">
+        <svg id="rightArmSvg" class="arm-svg" width="40" height="90" viewBox="0 0 40 90">
+          <line x1="20" y1="5" x2="20" y2="50" stroke="#ffd166" stroke-width="4" stroke-linecap="round"/>
+          <line x1="20" y1="50" x2="35" y2="85" stroke="#ffd166" stroke-width="3" stroke-linecap="round" id="rightForearm"/>
+        </svg>
+        <div class="name">RIGHT ARM</div>
+        <div style="font-family:'Space Mono';font-size:10px;color:var(--accent3)" id="rightAngle">0°</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Clinical Assessment -->
+  <div class="assess-panel">
+    <h3>🏥 Clinical Gait Indicators</h3>
+    <div class="assess-row">
+      <div class="assess-label">Cadence Score <span style="font-size:11px;color:var(--muted)">(100–120 normal)</span></div>
+      <div class="assess-bar-bg"><div class="assess-bar-fill" id="barCadence" style="width:0%"></div></div>
+      <div class="assess-score" id="scoreCadence">—</div>
+      <div class="assess-tag" id="tagCadence">—</div>
+    </div>
+    <div class="assess-row">
+      <div class="assess-label">Arm Symmetry <span style="font-size:11px;color:var(--muted)">(~1.0 ideal)</span></div>
+      <div class="assess-bar-bg"><div class="assess-bar-fill" id="barSym" style="width:0%;background:#c77dff"></div></div>
+      <div class="assess-score" id="scoreSym" style="color:#c77dff">—</div>
+      <div class="assess-tag" id="tagSym">—</div>
+    </div>
+    <div class="assess-row">
+      <div class="assess-label">Step Regularity <span style="font-size:11px;color:var(--muted)">(consistency)</span></div>
+      <div class="assess-bar-bg"><div class="assess-bar-fill" id="barReg" style="width:0%;background:#00b4d8"></div></div>
+      <div class="assess-score" id="scoreReg" style="color:#00b4d8">—</div>
+      <div class="assess-tag" id="tagReg">—</div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn secondary" onclick="resetAll()">🔄 Reset</button>
+    <button class="btn secondary" onclick="exportData()">💾 Export CSV</button>
+    <button class="btn danger" style="display:none" id="stopBtn" onclick="stopAll()">⏹ Stop</button>
+  </div>
+
+  <!-- Physio Info -->
+  <div class="info-panel">
+    <h3>🏥 Application in <span>Physiotherapy</span> · Thailand Context</h3>
+    <div class="info-grid">
+      <div class="info-card">
+        <h4>🦵 Post-Stroke Rehab (โรคหลอดเลือดสมอง)</h4>
+        <p>วัดการแกว่งแขนสองข้างเพื่อตรวจสอบความสมมาตรในผู้ป่วยโรคหลอดเลือดสมอง ผู้ป่วยสโตรคมักแกว่งแขนข้างหนึ่งน้อยกว่า ซึ่งสามารถตรวจจับได้ง่ายด้วยวิธีนี้</p>
+      </div>
+      <div class="info-card warn">
+        <h4>🧓 Fall Prevention (ป้องกันการหกล้ม)</h4>
+        <p>ผู้สูงอายุไทยที่มีความเสี่ยงหกล้มมักมี cadence ต่ำ และก้าวสั้นลง การติดตามผ่านสมาร์ทโฟนช่วยให้คนไข้ที่อยู่ต่างจังหวัดสามารถส่งข้อมูลให้นักกายภาพบำบัดได้</p>
+      </div>
+      <div class="info-card blue">
+        <h4>🏃 Parkinson's Monitoring</h4>
+        <p>โรคพาร์กินสันทำให้ arm swing ลดลงก่อนอาการอื่น การวัดด้วยโทรศัพท์มือถือช่วยติดตามการดำเนินโรคได้โดยไม่ต้องไปโรงพยาบาลทุกครั้ง</p>
+      </div>
+      <div class="info-card">
+        <h4>🏥 Telemedicine (เวชกรรมทางไกล)</h4>
+        <p>เหมาะกับระบบสาธารณสุขไทยที่ขาดแคลนนักกายภาพบำบัดในพื้นที่ห่างไกล คนไข้ใช้สมาร์ทโฟนทำการทดสอบการเดินที่บ้านและส่งข้อมูลให้แพทย์ผ่านระบบ telehealth</p>
+      </div>
+    </div>
+    <div style="margin-top:14px; padding: 12px 16px; background:rgba(0,229,160,0.06); border-radius: 10px;">
+      <p style="font-size:12px; color:var(--muted); font-family:'Space Mono',monospace; line-height:1.8;">
+        <strong style="color:var(--accent)">📐 HOW IT WORKS:</strong> The phone's accelerometer detects vertical bounce (steps).
+        Gyroscope detects rotational velocity of the arm holding the phone (arm swing cycles).
+        L/R symmetry is estimated via orientation delta. Cadence = steps per minute.
+        Distance = steps × 0.78m (avg stride length, adjustable).
+      </p>
+    </div>
+  </div>
+
+  <!-- Session Log -->
+  <div class="log-panel">
+    <h3>📋 Session Log</h3>
+    <div id="sessionLog"><span class="entry">&gt; System ready. Waiting for sensor data...</span></div>
+  </div>
+
+  <footer>
+    PhysioWalk Demo · Built with Web Sensor API · Hana Chan 🌸<br>
+    Open on <strong>mobile</strong> for real IMU data · No data leaves your device
+  </footer>
+</div>
+
+<script>
+// ─── STATE ────────────────────────────────────────────────────────
+const state = {
+  running: false,
+  simulating: false,
+  sensorActive: false,
+  steps: 0,
+  armSwings: 0,
+  leftSwings: 0,
+  rightSwings: 0,
+  distance: 0,
+  cadence: 0,
+  startTime: null,
+  lastStepTime: null,
+  stepTimes: [],
+  accelHistory: [],
+  gyroHistory: [],
+  prevAccelZ: 0,
+  prevGyroZ: 0,
+  stepThreshold: 1.8,   // m/s² above gravity
+  armThreshold: 0.8,    // rad/s
+  inStep: false,
+  inSwing: false,
+  stepStrideM: 0.78,
+  simT: 0,
+  simInterval: null,
+  sessionInterval: null,
+  peakAccelBuffer: [],
+  regularity: 0,
+};
+
+const WAVE_LEN = 200;
+const accelBuf = new Float32Array(WAVE_LEN);
+const gyroBuf  = new Float32Array(WAVE_LEN);
+let bufIdx = 0;
+
+// ─── DOM ──────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const log = (msg, cls='') => {
+  const el = $('sessionLog');
+  const d = new Date(); const t = `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}:${d.getSeconds().toString().padStart(2,'0')}`;
+  el.innerHTML += `<br><span class="${cls}">&gt; [${t}] ${msg}</span>`;
+  el.scrollTop = el.scrollHeight;
+};
+
+// ─── SENSOR PERMISSION ────────────────────────────────────────────
+async function requestPermission() {
+  if (typeof DeviceMotionEvent === 'undefined') {
+    showDesktopNotice(); return;
+  }
+  // iOS 13+ requires permission
+  if (typeof DeviceMotionEvent.requestPermission === 'function') {
+    try {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r === 'granted') startSensor();
+      else log('Permission denied — try Simulate mode.', 'warn');
+    } catch(e) {
+      log('Permission error: ' + e.message, 'warn');
+    }
+  } else {
+    // Android / desktop — just start
+    startSensor();
+  }
+}
+
+function startSensor() {
+  state.sensorActive = true;
+  state.running = true;
+  state.startTime = Date.now();
+  setDot('dotSensor', 'active'); $('lblSensor').textContent = 'Sensor: ON';
+  $('stopBtn').style.display = 'block';
+  startTimer();
+  window.addEventListener('devicemotion', onMotion);
+  window.addEventListener('deviceorientation', onOrientation);
+  log('Real IMU sensor started ✓', 'entry');
+  $('permBanner').style.display = 'none';
+}
+
+function onMotion(e) {
+  const acc = e.accelerationIncludingGravity;
+  if (!acc) return;
+  const az = acc.z || 0;  // vertical axis
+  const gr = e.rotationRate;
+  const gz = gr ? (gr.beta || 0) * Math.PI / 180 : 0;
+  processIMU(az, gz);
+}
+
+let lastOrientation = {alpha:0, beta:0, gamma:0};
+function onOrientation(e) {
+  lastOrientation = { alpha: e.alpha||0, beta: e.beta||0, gamma: e.gamma||0 };
+  updateArmViz(e.beta||0, e.gamma||0);
+}
+
+// ─── IMU PROCESSING ───────────────────────────────────────────────
+function processIMU(accelZ, gyroZ) {
+  // Remove gravity (rough) — vertical accel fluctuates ±2m/s² per step
+  const filtered = Math.abs(accelZ) - 9.0;
+
+  // Buffer for waveform
+  accelBuf[bufIdx % WAVE_LEN] = filtered;
+  gyroBuf[bufIdx % WAVE_LEN]  = gyroZ;
+  bufIdx++;
+
+  // STEP DETECTION: zero-crossing with threshold
+  if (filtered > state.stepThreshold && !state.inStep) {
+    state.inStep = true;
+    detectStep();
+  } else if (filtered < 0.5) {
+    state.inStep = false;
+  }
+
+  // ARM SWING DETECTION: gyro peak
+  if (Math.abs(gyroZ) > state.armThreshold && !state.inSwing) {
+    state.inSwing = true;
+    detectArmSwing(gyroZ);
+  } else if (Math.abs(gyroZ) < 0.3) {
+    state.inSwing = false;
+  }
+
+  updateUI();
+}
+
+function detectStep() {
+  const now = Date.now();
+  state.steps++;
+  state.distance = state.steps * state.stepStrideM;
+  state.stepTimes.push(now);
+  if (state.stepTimes.length > 20) state.stepTimes.shift();
+
+  // Cadence
+  if (state.stepTimes.length > 4) {
+    const span = state.stepTimes[state.stepTimes.length-1] - state.stepTimes[0];
+    state.cadence = Math.round((state.stepTimes.length - 1) / (span / 60000));
+  }
+
+  // Step regularity (variance of inter-step intervals)
+  if (state.stepTimes.length > 4) {
+    const intervals = [];
+    for (let i = 1; i < state.stepTimes.length; i++)
+      intervals.push(state.stepTimes[i] - state.stepTimes[i-1]);
+    const mean = intervals.reduce((a,b)=>a+b,0)/intervals.length;
+    const variance = intervals.reduce((a,b)=>a+(b-mean)**2,0)/intervals.length;
+    const cv = Math.sqrt(variance)/mean;
+    state.regularity = Math.max(0, Math.min(100, Math.round((1 - cv) * 100)));
+  }
+
+  setDot('dotWalk', 'active');
+  $('lblWalk').textContent = `Walking: ${state.steps} steps`;
+}
+
+function detectArmSwing(gyroZ) {
+  state.armSwings++;
+  if (gyroZ > 0) state.leftSwings++;
+  else state.rightSwings++;
+  setDot('dotArm', 'active');
+  $('lblArm').textContent = `Arm Swing: ${state.armSwings}`;
+}
+
+// ─── SIMULATION ───────────────────────────────────────────────────
+function toggleSimulate() {
+  if (state.simulating) {
+    stopAll(); return;
+  }
+  state.simulating = true;
+  state.running = true;
+  state.startTime = Date.now();
+  $('permBanner').style.display = 'none';
+  $('stopBtn').style.display = 'block';
+  $('simBtn').textContent = '⏹ Stop Sim';
+  setDot('dotSensor', 'warn'); $('lblSensor').textContent = 'Sensor: SIM';
+  startTimer();
+  log('Simulation started — synthetic normal walking pattern', 'entry');
+
+  // Realistic walking simulation: 110 steps/min, arm swings ~55/min
+  state.simT = 0;
+  state.simInterval = setInterval(() => {
+    state.simT += 0.05; // 50ms tick → simulate at 20Hz
+    const t = state.simT;
+
+    // Vertical accel: sine at ~1.8 Hz (step frequency)
+    const stepFreq = 1.83; // steps/sec = 110/min
+    const accelZ = 9.0 + 2.2 * Math.sin(2 * Math.PI * stepFreq * t)
+                       + 0.3 * Math.sin(2 * Math.PI * stepFreq * 2 * t)
+                       + (Math.random() - 0.5) * 0.4;
+
+    // Arm swing: sine at ~0.92 Hz (half step freq) with asymmetry simulation
+    const armFreq = stepFreq / 2;
+    // Add slight asymmetry after 15s to simulate rehab patient
+    const asymFactor = t > 15 ? 0.6 : 1.0;
+    const gyroZ = (1.2 * Math.sin(2 * Math.PI * armFreq * t) * asymFactor)
+                + (0.4 * Math.sin(2 * Math.PI * armFreq * t + Math.PI))
+                + (Math.random() - 0.5) * 0.15;
+
+    // Arm viz simulation
+    const armAngle = 25 * Math.sin(2 * Math.PI * armFreq * t);
+    const rightAngle = -armAngle * asymFactor;
+    updateArmViz(armAngle, rightAngle);
+
+    processIMU(accelZ, gyroZ);
+  }, 50);
+}
+
+// ─── ARM VISUALIZATION ────────────────────────────────────────────
+function updateArmViz(leftDeg, rightDeg) {
+  const lSvg = $('leftArmSvg');
+  const rSvg = $('rightArmSvg');
+  const clamp = (v,min,max) => Math.max(min, Math.min(max, v));
+  const la = clamp(leftDeg, -45, 45);
+  const ra = clamp(rightDeg, -45, 45);
+  lSvg.style.transform = `rotate(${la}deg)`;
+  rSvg.style.transform = `rotate(${ra}deg)`;
+  $('leftAngle').textContent = `${la.toFixed(0)}°`;
+  $('rightAngle').textContent = `${ra.toFixed(0)}°`;
+}
+
+// ─── UI UPDATES ──────────────────────────────────────────────────
+function updateUI() {
+  $('valSteps').textContent = state.steps;
+  $('valDist').textContent  = state.distance.toFixed(1);
+  $('valArm').textContent   = state.armSwings;
+  $('valCadence').textContent = state.cadence;
+
+  // Symmetry
+  if (state.armSwings > 4) {
+    const total = state.leftSwings + state.rightSwings;
+    const ratio = total > 0 ? (state.leftSwings / Math.max(state.rightSwings, 1)).toFixed(2) : '—';
+    $('valSym').textContent = ratio;
+    // Assessment
+    const symVal = parseFloat(ratio);
+    const symScore = Math.max(0, Math.min(100, 100 - Math.abs(1 - symVal) * 100));
+    updateBar('barSym', 'scoreSym', 'tagSym', symScore, symVal.toFixed(2));
+  }
+
+  // Cadence assessment
+  if (state.cadence > 0) {
+    // Normal: 100-120, low: <80, high: >140
+    let cadScore = 0;
+    if (state.cadence >= 100 && state.cadence <= 120) cadScore = 100;
+    else if (state.cadence >= 80 && state.cadence < 100) cadScore = 60 + (state.cadence - 80);
+    else if (state.cadence > 120 && state.cadence <= 140) cadScore = 100 - (state.cadence - 120) * 2;
+    else cadScore = Math.max(10, 60 - Math.abs(state.cadence - 110));
+    updateBar('barCadence', 'scoreCadence', 'tagCadence', cadScore, state.cadence + '/min');
+  }
+
+  // Regularity
+  if (state.regularity > 0) {
+    updateBar('barReg', 'scoreReg', 'tagReg', state.regularity, state.regularity + '%');
+  }
+
+  if (state.steps % 5 === 0 && state.steps > 0) {
+    $('cardSteps').classList.toggle('highlight');
+    setTimeout(() => $('cardSteps').classList.toggle('highlight'), 200);
+  }
+
+  drawWaveforms();
+}
+
+function updateBar(barId, scoreId, tagId, pct, label) {
+  $(barId).style.width = pct + '%';
+  $(scoreId).textContent = label;
+  const tag = $(tagId);
+  if (pct >= 75) { tag.textContent = 'GOOD'; tag.className = 'assess-tag tag-good'; }
+  else if (pct >= 50) { tag.textContent = 'FAIR'; tag.className = 'assess-tag tag-warn'; }
+  else { tag.textContent = 'LOW'; tag.className = 'assess-tag tag-bad'; }
+}
+
+// ─── WAVEFORM RENDERER ────────────────────────────────────────────
+function drawWaveforms() {
+  drawWave('waveform', accelBuf, '#00e5a0', -2, 6);
+  drawWave('armWave',  gyroBuf,  '#ffd166', -2, 2);
+}
+
+function drawWave(canvasId, buf, color, yMin, yMax) {
+  const canvas = $(canvasId);
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background
+  ctx.fillStyle = '#0a0e17';
+  ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = (i/4)*H;
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+
+  // Zero line
+  const zeroY = H * (1 - (0 - yMin)/(yMax - yMin));
+  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.setLineDash([4,4]);
+  ctx.beginPath(); ctx.moveTo(0,zeroY); ctx.lineTo(W,zeroY); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Waveform
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, color + '99');
+  grad.addColorStop(1, color + '11');
+
+  ctx.beginPath();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 6;
+
+  const startIdx = bufIdx;
+  for (let i = 0; i < WAVE_LEN; i++) {
+    const val = buf[(startIdx + i) % WAVE_LEN];
+    const x = (i / WAVE_LEN) * W;
+    const y = H * (1 - (val - yMin) / (yMax - yMin));
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Fill under
+  ctx.lineTo(W, zeroY); ctx.lineTo(0, zeroY); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+// ─── TIMER ───────────────────────────────────────────────────────
+function startTimer() {
+  $('pillSession').style.display = 'flex';
+  state.sessionInterval = setInterval(() => {
+    const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+    const m = Math.floor(elapsed/60).toString().padStart(2,'0');
+    const s = (elapsed%60).toString().padStart(2,'0');
+    $('lblTime').textContent = `${m}:${s}`;
+    // periodic log
+    if (elapsed > 0 && elapsed % 10 === 0 && state.steps > 0) {
+      log(`Steps: ${state.steps} | Dist: ${state.distance.toFixed(1)}m | Cadence: ${state.cadence}/min`, 'entry');
+      if (state.cadence < 80 && state.cadence > 0)
+        log('⚠ Low cadence detected — possible gait impairment', 'warn');
+      if (state.armSwings > 4) {
+        const ratio = (state.leftSwings / Math.max(state.rightSwings, 1));
+        if (ratio < 0.6 || ratio > 1.6)
+          log(`⚠ Arm asymmetry: L/R = ${ratio.toFixed(2)} — check stroke side`, 'warn');
+      }
+    }
+  }, 1000);
+}
+
+// ─── CONTROLS ────────────────────────────────────────────────────
+function stopAll() {
+  if (state.simInterval) clearInterval(state.simInterval);
+  if (state.sessionInterval) clearInterval(state.sessionInterval);
+  window.removeEventListener('devicemotion', onMotion);
+  window.removeEventListener('deviceorientation', onOrientation);
+  state.running = false; state.simulating = false; state.sensorActive = false;
+  setDot('dotSensor', ''); $('lblSensor').textContent = 'Sensor: OFF';
+  $('stopBtn').style.display = 'none';
+  $('simBtn').textContent = 'Simulate Walk';
+  $('permBanner').style.display = 'flex';
+  log(`Session ended. Total steps: ${state.steps}, Distance: ${state.distance.toFixed(1)}m`, 'entry');
+}
+
+function resetAll() {
+  stopAll();
+  Object.assign(state, {
+    steps:0, armSwings:0, leftSwings:0, rightSwings:0,
+    distance:0, cadence:0, stepTimes:[], regularity:0,
+    inStep:false, inSwing:false
+  });
+  accelBuf.fill(0); gyroBuf.fill(0); bufIdx = 0;
+  $('valSteps').textContent = '0';
+  $('valDist').textContent = '0.0';
+  $('valArm').textContent = '0';
+  $('valCadence').textContent = '0';
+  $('valSym').textContent = '—';
+  ['barCadence','barSym','barReg'].forEach(id => $(id).style.width = '0%');
+  ['scoreCadence','scoreSym','scoreReg'].forEach(id => $(id).textContent = '—');
+  ['tagCadence','tagSym','tagReg'].forEach(id => { $(id).textContent = '—'; $(id).className='assess-tag'; });
+  $('pillSession').style.display = 'none';
+  $('lblWalk').textContent = 'Walking: NO';
+  $('lblArm').textContent = 'Arm Swing: —';
+  drawWaveforms();
+  log('Session reset.', '');
+}
+
+function exportData() {
+  const rows = [
+    ['Metric','Value'],
+    ['Steps', state.steps],
+    ['Distance (m)', state.distance.toFixed(1)],
+    ['Arm Swings', state.armSwings],
+    ['Left Swings', state.leftSwings],
+    ['Right Swings', state.rightSwings],
+    ['Cadence (steps/min)', state.cadence],
+    ['Arm Symmetry L/R', state.rightSwings > 0 ? (state.leftSwings/state.rightSwings).toFixed(2) : '—'],
+    ['Step Regularity %', state.regularity],
+    ['Duration', $('lblTime').textContent],
+  ];
+  const csv = rows.map(r=>r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = 'data:text/csv,' + encodeURIComponent(csv);
+  a.download = 'physio-walk-session.csv';
+  a.click();
+  log('CSV exported ✓', 'entry');
+}
+
+function setDot(id, cls) {
+  $(id).className = 'dot' + (cls ? ' ' + cls : '');
+}
+
+function showDesktopNotice() {
+  $('desktopNotice').style.display = 'block';
+  log('No IMU sensors detected — desktop mode. Use Simulate.', 'warn');
+}
+
+// ─── INIT ────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  // Check if mobile with sensors
+  if (!window.DeviceMotionEvent || /Win|Linux x86|Mac/.test(navigator.platform)) {
+    if (!('ontouchstart' in window)) showDesktopNotice();
+  }
+  drawWaveforms();
+  log('PhysioWalk ready. Grant sensor access or use Simulate.', 'entry');
+  log('ยินดีต้อนรับ — ระบบวิเคราะห์การเดินพร้อมใช้งาน', 'entry');
+
+  // Resize canvases properly
+  ['waveform','armWave'].forEach(id => {
+    const c = $(id);
+    c.width = c.parentElement.clientWidth - 40;
+  });
+  window.addEventListener('resize', () => {
+    ['waveform','armWave'].forEach(id => {
+      const c = $(id);
+      c.width = c.parentElement.clientWidth - 40;
+    });
+  });
+});
+</script>
+</body>
+</html>
